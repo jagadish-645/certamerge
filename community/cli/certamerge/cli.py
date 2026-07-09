@@ -47,6 +47,8 @@ def explain_car(
         if json_output or json_output_path:
             car = load_car(path)
             verification = verify_car_file(path)
+            if not verification["valid"]:
+                raise ValueError("CAR verification failed: " + "; ".join(verification["errors"]))
             payload = {
                 "car_id": car.get("car_id", ""),
                 "verdict": car.get("verdict", {}).get("state", ""),
@@ -61,6 +63,9 @@ def explain_car(
             }
             if emit_json_payload(payload, json_output, json_output_path):
                 return
+        verification = verify_car_file(path)
+        if not verification["valid"]:
+            raise ValueError("CAR verification failed: " + "; ".join(verification["errors"]))
         typer.echo(explain_car_text(path))
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
@@ -78,7 +83,11 @@ def recover(
         typer.Option("--json-output", help="Write machine-readable JSON to a UTF-8 file."),
     ] = None,
 ) -> None:
-    snapshot = recover_repo(repo)
+    try:
+        snapshot = recover_repo(repo)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
     if output:
         write_json(output, snapshot)
     if emit_json_payload(snapshot, json_output, json_output_path):
@@ -103,7 +112,11 @@ def recover(
 
 @app.command("suggest-policy")
 def suggest_policy(repo: Path, output: Optional[Path] = None) -> None:
-    snapshot = recover_repo(repo)
+    try:
+        snapshot = recover_repo(repo)
+    except ValueError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
     policy = snapshot["suggested_policy"]
     rendered = yaml.safe_dump(policy, sort_keys=False)
     if output:

@@ -20,6 +20,8 @@ class PolicyError(ValueError):
 def load_policy(path: Path) -> dict[str, Any]:
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        raise PolicyError(f"Policy file could not be read: {exc}") from exc
     except yaml.YAMLError as exc:
         raise PolicyError(f"Policy YAML could not be parsed safely: {exc}") from exc
     if not isinstance(data, dict):

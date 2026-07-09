@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -270,6 +271,14 @@ def test_verify_car_returns_nonzero_for_malformed_json(tmp_path: Path) -> None:
     assert "CAR JSON could not be parsed" in result.output
 
 
+def test_recover_returns_nonzero_for_missing_repo_path(tmp_path: Path) -> None:
+    missing_repo = tmp_path / "missing-repo"
+    result = CliRunner().invoke(app, ["recover", str(missing_repo), "--json"])
+    assert result.exit_code != 0
+    assert "Repo path does not exist" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_gate_returns_nonzero_for_invalid_policy(tmp_path: Path) -> None:
     policy = tmp_path / "invalid.yml"
     policy.write_text("mode: proof_only\nrules: []\n", encoding="utf-8")
@@ -285,6 +294,51 @@ def test_gate_returns_nonzero_for_invalid_policy(tmp_path: Path) -> None:
     )
     assert result.exit_code != 0
     assert "Policy requires version." in result.output
+
+
+def test_gate_returns_nonzero_for_missing_policy_file(tmp_path: Path) -> None:
+    missing_policy = tmp_path / "missing.certamerge.yml"
+    result = CliRunner().invoke(
+        app,
+        [
+            "gate",
+            "--repo",
+            str(ROOT / "samples" / "repos" / "payment-change-with-tests"),
+            "--policy",
+            str(missing_policy),
+        ],
+    )
+    assert result.exit_code != 0
+    assert "Policy file could not be read" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_explain_car_rejects_tampered_car(tmp_path: Path) -> None:
+    runner = CliRunner()
+    car_path = tmp_path / "payment.car.json"
+    gate_result = runner.invoke(
+        app,
+        [
+            "gate",
+            "--repo",
+            str(ROOT / "samples" / "repos" / "payment-change-with-tests"),
+            "--policy",
+            str(ROOT / "samples" / "policies" / "payment.certamerge.yml"),
+            "--output",
+            str(car_path),
+        ],
+    )
+    assert gate_result.exit_code == 0, gate_result.output
+    car = json.loads(car_path.read_text(encoding="utf-8"))
+    car["verdict"]["policy_reason"] = "tampered reason"
+    car_path.write_text(json.dumps(car, indent=2) + "\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["explain-car", str(car_path)])
+
+    assert result.exit_code != 0
+    assert "CAR verification failed" in result.output
+    assert "CAR integrity content_hash does not match canonical CAR content." in result.output
+    assert "tampered reason" not in result.output
 
 
 @pytest.mark.parametrize(

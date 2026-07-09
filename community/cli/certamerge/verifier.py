@@ -139,6 +139,9 @@ def verify_car(path: Path) -> dict[str, Any]:
 
 def explain_car(path: Path) -> str:
     car = load_car(path)
+    errors = validate_car(car)
+    if errors:
+        raise ValueError("CAR verification failed: " + "; ".join(errors))
     verdict = car.get("verdict", {})
     missing = car.get("missing_proof", [])
     next_action = car.get("accountable_next_action", {})
