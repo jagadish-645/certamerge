@@ -17,6 +17,15 @@ from .verifier import verify_car as verify_car_file
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
 
+def emit_json_payload(payload: dict, json_output: bool, json_output_path: Optional[Path]) -> bool:
+    if json_output_path:
+        write_json(json_output_path, payload)
+    if json_output:
+        typer.echo(json.dumps(payload, indent=2))
+        return True
+    return False
+
+
 @app.command()
 def verify_car(path: Path) -> None:
     result = verify_car_file(path)
@@ -26,29 +35,32 @@ def verify_car(path: Path) -> None:
 
 
 @app.command()
-def explain_car(path: Path, json_output: Annotated[bool, typer.Option("--json", help="Emit machine-readable JSON.")] = False) -> None:
+def explain_car(
+    path: Path,
+    json_output: Annotated[bool, typer.Option("--json", help="Emit machine-readable JSON.")] = False,
+    json_output_path: Annotated[
+        Optional[Path],
+        typer.Option("--json-output", help="Write machine-readable JSON to a UTF-8 file."),
+    ] = None,
+) -> None:
     try:
-        if json_output:
+        if json_output or json_output_path:
             car = load_car(path)
             verification = verify_car_file(path)
-            typer.echo(
-                json.dumps(
-                    {
-                        "car_id": car.get("car_id", ""),
-                        "verdict": car.get("verdict", {}).get("state", ""),
-                        "policy_reason": car.get("verdict", {}).get("policy_reason", ""),
-                        "missing_proof": car.get("missing_proof", []),
-                        "repair_missions": car.get("repair_missions", []),
-                        "accountable_next_action": car.get("accountable_next_action", {}),
-                        "record_state": car.get("record_state", ""),
-                        "change": car.get("change", {}),
-                        "policy": car.get("policy", {}),
-                        "verification": verification,
-                    },
-                    indent=2,
-                )
-            )
-            return
+            payload = {
+                "car_id": car.get("car_id", ""),
+                "verdict": car.get("verdict", {}).get("state", ""),
+                "policy_reason": car.get("verdict", {}).get("policy_reason", ""),
+                "missing_proof": car.get("missing_proof", []),
+                "repair_missions": car.get("repair_missions", []),
+                "accountable_next_action": car.get("accountable_next_action", {}),
+                "record_state": car.get("record_state", ""),
+                "change": car.get("change", {}),
+                "policy": car.get("policy", {}),
+                "verification": verification,
+            }
+            if emit_json_payload(payload, json_output, json_output_path):
+                return
         typer.echo(explain_car_text(path))
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
@@ -61,12 +73,15 @@ def recover(
     output: Optional[Path] = None,
     suggest_policy: bool = False,
     json_output: Annotated[bool, typer.Option("--json", help="Emit machine-readable JSON.")] = False,
+    json_output_path: Annotated[
+        Optional[Path],
+        typer.Option("--json-output", help="Write machine-readable JSON to a UTF-8 file."),
+    ] = None,
 ) -> None:
     snapshot = recover_repo(repo)
     if output:
         write_json(output, snapshot)
-    if json_output:
-        typer.echo(json.dumps(snapshot, indent=2))
+    if emit_json_payload(snapshot, json_output, json_output_path):
         return
     profile = snapshot["profile"]
     typer.echo(f"Verdict: {snapshot['verdict']}")
@@ -108,14 +123,17 @@ def gate(
     base: Annotated[Optional[str], typer.Option("--base")] = None,
     head: Annotated[Optional[str], typer.Option("--head")] = None,
     json_output: Annotated[bool, typer.Option("--json", help="Emit machine-readable JSON.")] = False,
+    json_output_path: Annotated[
+        Optional[Path],
+        typer.Option("--json-output", help="Write machine-readable JSON to a UTF-8 file."),
+    ] = None,
 ) -> None:
     try:
         result = gate_repo(repo, policy, output, changed_files_path=changed_files, base=base, head=head)
     except ValueError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
-    if json_output:
-        typer.echo(json.dumps(result, indent=2))
+    if emit_json_payload(result, json_output, json_output_path):
         return
     typer.echo(f"Verdict: {result['verdict']}")
     typer.echo(f"Policy reason: {result['policy_reason']}")

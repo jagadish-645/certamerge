@@ -55,6 +55,18 @@ python -m certamerge explain-car .tmp/certamerge.car.json --json
 
 9. The agent includes only the proof summary in the PR, not raw source code, raw diffs, secrets, private keys, or scanner payloads.
 
+## Saving Agent JSON
+
+When an agent needs JSON files for later automation, use `--json-output` instead of shell redirection. CertaMerge writes these files as UTF-8 JSON, avoiding Windows PowerShell redirection encoding pitfalls:
+
+```powershell
+python -m certamerge recover . --json-output .tmp/agent.recover.json
+python -m certamerge gate --repo . --policy .certamerge.yml --output .tmp/agent.car.json --json-output .tmp/agent.gate.json
+python -m certamerge explain-car .tmp/agent.car.json --json-output .tmp/agent.explain.json
+```
+
+Agents should parse these UTF-8 JSON files directly and should not scrape human-readable CLI text.
+
 ## Agent Output Contract
 
 An agent-generated proof summary must include:

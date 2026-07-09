@@ -4,7 +4,7 @@
   "repo": "samples/repos/auth-change-missing-tests",
   "steps": [
     {
-      "command": "python -m certamerge recover samples/repos/auth-change-missing-tests --json",
+      "command": "python -m certamerge recover samples/repos/auth-change-missing-tests --json-output .tmp/agent.auth.recover.json",
       "expected": "NEEDS_EVIDENCE with auth risk and missing test_result / owner_approval proof"
     },
     {
@@ -12,7 +12,7 @@
       "expected": "repo-specific starter policy"
     },
     {
-      "command": "python -m certamerge gate --repo samples/repos/auth-change-missing-tests --policy samples/policies/auth.certamerge.yml --output .tmp/agent.auth.car.json --json",
+      "command": "python -m certamerge gate --repo samples/repos/auth-change-missing-tests --policy samples/policies/auth.certamerge.yml --output .tmp/agent.auth.car.json --json-output .tmp/agent.auth.gate.json",
       "expected": "OBSERVE_ONLY_WOULD_BLOCK with accountable next action"
     },
     {
@@ -20,7 +20,7 @@
       "expected": "valid true"
     },
     {
-      "command": "python -m certamerge explain-car .tmp/agent.auth.car.json --json",
+      "command": "python -m certamerge explain-car .tmp/agent.auth.car.json --json-output .tmp/agent.auth.explain.json",
       "expected": "machine-readable proof summary for PR text"
     }
   ],
