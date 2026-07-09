@@ -150,6 +150,14 @@ python -m certamerge gate --repo . --policy .certamerge.yml --json --output .tmp
 python -m certamerge explain-car .tmp/self.car.json --json
 ```
 
+When saving JSON for automation, prefer `--json-output` instead of shell redirection. CertaMerge writes these files as UTF-8 JSON, avoiding Windows PowerShell redirection encoding pitfalls:
+
+```powershell
+python -m certamerge recover . --json-output .tmp/agent.recover.json
+python -m certamerge gate --repo . --policy .certamerge.yml --output .tmp/agent.car.json --json-output .tmp/agent.gate.json
+python -m certamerge explain-car .tmp/agent.car.json --json-output .tmp/agent.explain.json
+```
+
 Agent loop:
 
 1. Read `verdict`, `policy_reason`, `missing_proof`, `repair_missions`, and `accountable_next_action`.

@@ -170,6 +170,62 @@ def test_cli_agent_json_outputs_are_machine_readable(tmp_path: Path) -> None:
     assert explain_payload["verification"]["valid"] is True
 
 
+def test_cli_agent_json_output_files_are_utf8_machine_readable(tmp_path: Path) -> None:
+    runner = CliRunner()
+
+    recover_json = tmp_path / "agent.recover.json"
+    recover_result = runner.invoke(
+        app,
+        [
+            "recover",
+            str(SAMPLES / "repos" / "no-ci-vibe-repo"),
+            "--json-output",
+            str(recover_json),
+        ],
+    )
+    assert recover_result.exit_code == 0, recover_result.output
+    assert recover_json.read_bytes().startswith(b"{")
+    recover_payload = json.loads(recover_json.read_text(encoding="utf-8"))
+    assert recover_payload["verdict"] == "NEEDS_EVIDENCE"
+    assert recover_payload["repair_missions"]
+
+    car_path = tmp_path / "auth-car.json"
+    gate_json = tmp_path / "agent.gate.json"
+    gate_result = runner.invoke(
+        app,
+        [
+            "gate",
+            "--repo",
+            str(SAMPLES / "repos" / "auth-change-missing-tests"),
+            "--policy",
+            str(SAMPLES / "policies" / "auth.certamerge.yml"),
+            "--output",
+            str(car_path),
+            "--json-output",
+            str(gate_json),
+        ],
+    )
+    assert gate_result.exit_code == 0, gate_result.output
+    assert gate_json.read_bytes().startswith(b"{")
+    gate_payload = json.loads(gate_json.read_text(encoding="utf-8"))
+    assert gate_payload["verdict"] == "OBSERVE_ONLY_WOULD_BLOCK"
+    assert {mission["mission_id"] for mission in gate_payload["repair_missions"]} >= {
+        "R-TESTS-001",
+        "R-OWNER-APPROVAL-001",
+    }
+
+    explain_json = tmp_path / "agent.explain.json"
+    explain_result = runner.invoke(
+        app,
+        ["explain-car", str(car_path), "--json-output", str(explain_json)],
+    )
+    assert explain_result.exit_code == 0, explain_result.output
+    assert explain_json.read_bytes().startswith(b"{")
+    explain_payload = json.loads(explain_json.read_text(encoding="utf-8"))
+    assert explain_payload["verdict"] == "OBSERVE_ONLY_WOULD_BLOCK"
+    assert explain_payload["verification"]["valid"] is True
+
+
 def test_written_sample_like_car_validates(tmp_path: Path) -> None:
     car_path = tmp_path / "recover-car.json"
     snapshot = recover_repo(SAMPLES / "repos" / "auth-change-missing-tests")
