@@ -165,6 +165,10 @@ def suggested_policy_for_profile(profile: dict[str, Any]) -> dict[str, Any]:
 
 def recover_repo(repo: Path) -> dict[str, Any]:
     repo = repo.resolve()
+    if not repo.exists():
+        raise ValueError(f"Repo path does not exist: {repo}")
+    if not repo.is_dir():
+        raise ValueError(f"Repo path is not a directory: {repo}")
     files = iter_repo_files(repo)
     profile_files = profile_signal_files(files)
     project_type = detect_project_type(profile_files)
